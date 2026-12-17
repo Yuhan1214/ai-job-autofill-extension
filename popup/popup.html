@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI网申助手</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <img src="../icons/icon48.png" class="logo-icon" alt="AI网申助手">
+        <div class="logo-text">
+          <h1>AI网申助手</h1>
+          <span class="version">v2.2</span>
+        </div>
+      </div>
+      <button id="btnGlobalSettings" class="ai-pill-btn" title="打开全局设置与 AI 接口配置">
+        <span id="aiStatusDot" class="ai-dot"></span>
+        <span>配置 AI 接口</span>
+      </button>
+    </header>
+
+    <!-- 3-Scene Segmented Tabs -->
+    <div class="scene-nav-wrap">
+      <nav class="scene-nav">
+        <button type="button" class="scene-tab active" data-scene="fill">网申填表</button>
+        <button type="button" class="scene-tab" data-scene="resume">我的简历</button>
+        <button type="button" class="scene-tab" data-scene="history">投递记录</button>
+      </nav>
+    </div>
+
+    <!-- Scene Panels -->
+    <div class="scene-panels">
+
+      <!-- ==================== SCENE 1: 网申填表 ==================== -->
+      <section class="scene-panel active" id="scene-fill">
+        <div class="scene-scroll">
+          <div class="fill-hero-card">
+            <div class="inline-profile-row">
+              <span class="inline-profile-label">当前简历</span>
+              <select id="fillProfileSelect" class="inline-profile-select" title="选择用于填写当前页面的简历"></select>
+            </div>
+
+            <button id="btnFill" class="btn-fill">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2l4.5 1L14 3l-1 7.5L5.5 14 2 2zm4 4a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/></svg>
+              一键填写当前页面
+            </button>
+
+            <div class="quick-secondary">
+              <button id="btnScan" class="btn-secondary-action">扫描当前页面</button>
+              <button id="btnUndo" class="btn-secondary-action btn-undo-action hidden" title="撤销刚才的自动填写">一键撤销</button>
+              <button id="btnRecord" class="btn-secondary-action" title="将当前页面标记为已投递">标记已投递</button>
+            </div>
+          </div>
+
+          <!-- Scan Result Preview -->
+          <div id="scanResult" class="scan-result hidden">
+            <div class="scan-header">
+              <span>检测到 <strong id="scanCount">0</strong> 个可填写字段</span>
+              <button id="closeScan" class="icon-btn-sm">&times;</button>
+            </div>
+            <div id="scanList" class="scan-list"></div>
+          </div>
+
+          <!-- Fill Result Feedback Area -->
+          <div id="fillFeedbackCard" class="feedback-card">
+            <div class="feedback-head">
+              <span class="feedback-title">填写结果反馈</span>
+            </div>
+            <p class="feedback-idle">打开目标公司网申页面后点击上方「一键填写当前页面」，此处将实时显示已填字段统计与待核对清单。</p>
+          </div>
+
+          <!-- De-jargonized Strategy Card with ? Hovertips -->
+          <div class="strategy-card">
+            <div class="strategy-title">本次填写策略</div>
+            <div class="strategy-row">
+              <label>
+                <input type="checkbox" id="piiMaskToggle" checked>
+                <span>隐私保护模式</span>
+              </label>
+              <span class="tip-icon" tabindex="0" data-tip="发给 AI 前自动在本地将手机号、身份证号、邮箱与详细地址替换为占位符，AI 返回后再于本地还原真实值填入网页">?</span>
+            </div>
+            <div class="strategy-row">
+              <label>
+                <input type="checkbox" id="deepAiModeToggle">
+                <span>复杂页面深度识别</span>
+              </label>
+              <span class="tip-icon" tabindex="0" data-tip="开启后直接由 AI 深度理解整页表单结构并统一填写，适合高度定制的官网或外企英文系统（会消耗较多 API 额度）">?</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCENE 2: 我的简历 ==================== -->
+      <section class="scene-panel" id="scene-resume">
+        <div class="resume-toolbar">
+          <div class="resume-top-row">
+            <select id="resumeProfileSelect" title="切换简历档案"></select>
+            <button type="button" id="btnNewProfile" class="mini-btn" title="新建空白简历档案">+ 新增简历</button>
+            <div class="pop-wrap">
+              <button type="button" id="btnResumeMore" class="mini-btn" title="档案操作与 JSON 备份">⋯</button>
+              <div id="resumeMoreMenu" class="popover hidden">
+                <button type="button" class="pop-item" id="btnDupProfile">复制当前档案</button>
+                <button type="button" class="pop-item" id="btnRenameProfile">重命名档案</button>
+                <div class="pop-sep"></div>
+                <button type="button" class="pop-item" id="btnImport">导入 JSON 备份</button>
+                <button type="button" class="pop-item" id="btnExport">导出 JSON 备份</button>
+                <button type="button" class="pop-item" id="btnClear">清空当前内容</button>
+                <div class="pop-sep"></div>
+                <button type="button" class="pop-item danger" id="btnDelProfile">删除当前档案</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="resume-sub-actions">
+            <button type="button" id="btnUploadResume" class="btn-import-hero">
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3l3 3H9v4H7V7H5l3-3z"/></svg>
+              导入 / AI 解析简历
+            </button>
+            <span id="autoSaveBadge" class="autosave-chip">已自动保存</span>
+          </div>
+        </div>
+
+        <!-- Sub-tabs inside 我的简历 -->
+        <nav class="tabs">
+          <button type="button" class="tab active" data-tab="basic"><span>个人信息</span></button>
+          <button type="button" class="tab" data-tab="education"><span>教育</span></button>
+          <button type="button" class="tab" data-tab="work"><span>工作</span></button>
+          <button type="button" class="tab" data-tab="project"><span>项目</span></button>
+          <button type="button" class="tab" data-tab="other"><span>更多</span></button>
+        </nav>
+
+        <div class="form-scroll">
+          <!-- BASIC INFO -->
+          <div class="tab-content active" id="tab-basic">
+            <div class="form-row">
+              <div class="form-group">
+                <label>姓名 <span class="req">*</span></label>
+                <input type="text" data-field="name" placeholder="请输入姓名">
+              </div>
+              <div class="form-group form-sm">
+                <label>性别</label>
+                <select data-field="gender">
+                  <option value="">选择</option>
+                  <option value="男">男</option>
+                  <option value="女">女</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>First Name <span style="color:var(--text-3);font-weight:400">(选填)</span></label>
+                <input type="text" data-field="firstName" placeholder="英文名 / 名">
+              </div>
+              <div class="form-group">
+                <label>Last Name <span style="color:var(--text-3);font-weight:400">(选填)</span></label>
+                <input type="text" data-field="lastName" placeholder="英文姓 / 姓">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>身份证号</label>
+              <input type="text" data-field="idCard" placeholder="18位身份证号（自动推断生日/性别）" maxlength="18">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>出生日期</label>
+                <input type="date" data-field="birthday">
+              </div>
+              <div class="form-group">
+                <label>民族</label>
+                <input type="text" data-field="ethnicity" placeholder="如：汉族">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>手机号 <span class="req">*</span></label>
+                <input type="tel" data-field="phone" placeholder="11位手机号" maxlength="11">
+              </div>
+              <div class="form-group">
+                <label>邮箱 <span class="req">*</span></label>
+                <input type="email" data-field="email" placeholder="name@example.com">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>现居城市</label>
+                <input type="text" data-field="city" placeholder="如：北京市">
+              </div>
+              <div class="form-group">
+                <label>国籍</label>
+                <input type="text" data-field="nationality" placeholder="如：中国">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>籍贯</label>
+                <input type="text" data-field="hometown" placeholder="如：湖南省长沙市">
+              </div>
+              <div class="form-group">
+                <label>户口所在地</label>
+                <input type="text" data-field="hukou" placeholder="如：湖南省长沙市">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>详细地址</label>
+              <input type="text" data-field="address" placeholder="街道门牌号">
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>身高(cm)</label>
+                <input type="text" data-field="height" placeholder="175">
+              </div>
+              <div class="form-group">
+                <label>体重(kg)</label>
+                <input type="text" data-field="weight" placeholder="65">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>政治面貌</label>
+                <select data-field="politicalStatus">
+                  <option value="">选择</option>
+                  <option value="群众">群众</option>
+                  <option value="共青团员">共青团员</option>
+                  <option value="中共党员">中共党员</option>
+                  <option value="中共预备党员">中共预备党员</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>婚姻状况</label>
+                <select data-field="maritalStatus">
+                  <option value="">选择</option>
+                  <option value="未婚">未婚</option>
+                  <option value="已婚">已婚</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="section-label">
+              <span class="section-label-title">自定义信息项</span>
+              <button type="button" id="btnAddGlobalCustomField" class="mini-btn">+ 添加自定义项</button>
+            </div>
+            <div class="custom-fields-box">
+              <div id="globalCustomFieldsList"></div>
+              <p id="globalCustomEmpty" style="font-size:11px;color:var(--text-3);margin:0">可添加冷门网申字段，如：小红书账号、亲友信息、作品集密码、可到岗时间等。</p>
+            </div>
+          </div>
+
+          <!-- EDUCATION -->
+          <div class="tab-content" id="tab-education">
+            <div id="eduList" class="entry-list"></div>
+            <button type="button" class="btn-add" id="addEdu">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+              添加教育经历
+            </button>
+          </div>
+
+          <!-- WORK -->
+          <div class="tab-content" id="tab-work">
+            <div id="workList" class="entry-list"></div>
+            <button type="button" class="btn-add" id="addWork">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+              添加工作/实习经历
+            </button>
+          </div>
+
+          <!-- PROJECT + COMPETITION -->
+          <div class="tab-content" id="tab-project">
+            <div class="section-label"><span class="section-label-title">项目经历</span></div>
+            <div id="projectList" class="entry-list"></div>
+            <button type="button" class="btn-add" id="addProject">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+              添加项目经历
+            </button>
+            <div class="section-label" style="margin-top:14px"><span class="section-label-title">竞赛/荣誉</span></div>
+            <div id="competitionList" class="entry-list"></div>
+            <button type="button" class="btn-add" id="addCompetition">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+              添加竞赛/荣誉
+            </button>
+          </div>
+
+          <!-- MORE -->
+          <div class="tab-content" id="tab-other">
+            <div class="section-label"><span class="section-label-title">求职意向</span></div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>期望职位</label>
+                <input type="text" data-field="expectedJob" placeholder="目标岗位">
+              </div>
+              <div class="form-group">
+                <label>期望薪资</label>
+                <input type="text" data-field="expectedSalary" placeholder="15k-20k">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>工作年限</label>
+                <input type="text" data-field="workYears" placeholder="如：3年">
+              </div>
+              <div class="form-group">
+                <label>期望行业</label>
+                <input type="text" data-field="industry" placeholder="互联网/消费品">
+              </div>
+            </div>
+
+            <div class="section-label"><span class="section-label-title">技能 & 语言</span></div>
+            <div class="form-group">
+              <label>技能特长</label>
+              <textarea data-field="skills" rows="2" placeholder="Figma, Python, 数据分析..."></textarea>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>英语水平</label>
+                <select data-field="englishLevel">
+                  <option value="">选择</option>
+                  <option value="CET-4">CET-4 (四级)</option>
+                  <option value="CET-6">CET-6 (六级)</option>
+                  <option value="TEM-4">TEM-4 (专四)</option>
+                  <option value="TEM-8">TEM-8 (专八)</option>
+                  <option value="IELTS">IELTS 雅思</option>
+                  <option value="TOEFL">TOEFL 托福</option>
+                  <option value="熟练">熟练</option>
+                  <option value="流利">流利</option>
+                  <option value="母语">母语</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>英语成绩</label>
+                <input type="text" data-field="englishScore" placeholder="如：580 / 7.0">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>其他语言</label>
+                <input type="text" data-field="otherLanguage" placeholder="如：日语N1">
+              </div>
+              <div class="form-group">
+                <label>计算机等级</label>
+                <input type="text" data-field="computerLevel" placeholder="如：二级C语言">
+              </div>
+            </div>
+
+            <div class="section-label"><span class="section-label-title">证书/资质</span></div>
+            <div id="certList" class="entry-list"></div>
+            <button type="button" class="btn-add" id="addCert">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+              添加证书/资质
+            </button>
+
+            <div class="section-label"><span class="section-label-title">自我评价</span></div>
+            <div class="form-group">
+              <textarea data-field="selfEvaluation" rows="3" placeholder="简要描述个人优势"></textarea>
+            </div>
+
+            <div class="section-label"><span class="section-label-title">联系方式</span></div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>个人网站</label>
+                <input type="url" data-field="website" placeholder="https://">
+              </div>
+              <div class="form-group">
+                <label>微信号</label>
+                <input type="text" data-field="wechat" placeholder="微信号">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>QQ</label>
+                <input type="text" data-field="qq" placeholder="QQ号码">
+              </div>
+              <div class="form-group">
+                <label>LinkedIn</label>
+                <input type="text" data-field="linkedin" placeholder="LinkedIn">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>紧急联系人</label>
+                <input type="text" data-field="emergencyContact" placeholder="姓名">
+              </div>
+              <div class="form-group">
+                <label>紧急联系电话</label>
+                <input type="tel" data-field="emergencyPhone" placeholder="手机号">
+              </div>
+            </div>
+
+            <div class="section-label" style="margin-top:14px"><span class="section-label-title">开放题题库</span></div>
+            <div id="answerBankList"></div>
+            <button type="button" id="btnAddAnswer" class="btn btn-outline" style="font-size:11px;padding:4px 14px;margin-top:4px">+ 添加问答</button>
+            <p style="font-size:10.5px;color:var(--text-3);margin:6px 0 0;line-height:1.5">填写时自动匹配相似问题并填入标准答案（全程本地）。</p>
+
+            <div class="section-label" style="margin-top:14px"><span class="section-label-title">附件材料</span></div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>证件照 <span style="color:var(--text-3);font-weight:400">(一寸免冠)</span></label>
+                <input type="file" id="attPhoto" accept="image/*">
+              </div>
+              <div class="form-group">
+                <label>身份证</label>
+                <input type="file" id="attIdcard" accept="image/*">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>简历附件</label>
+              <input type="file" id="attResume" accept=".pdf,.doc,.docx">
+            </div>
+            <div id="attList"></div>
+            <p style="font-size:10.5px;color:var(--text-3);margin:6px 0 0;line-height:1.5">照片自动压缩为 JPG（≤200KB）；遇到附件上传框时自动填入。数据仅存本地。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCENE 3: 投递记录 ==================== -->
+      <section class="scene-panel" id="scene-history">
+        <div class="scene-scroll">
+          <div class="history-toolbar">
+            <span class="history-stats">共 <strong id="historyCount">0</strong> 条记录</span>
+            <div class="history-actions">
+              <select id="historyFilter" class="history-filter">
+                <option value="all">全部</option>
+                <option value="已投递">已投递</option>
+                <option value="待投递">待投递</option>
+                <option value="已面试">已面试</option>
+                <option value="已录用">已录用</option>
+                <option value="已拒绝">已拒绝</option>
+              </select>
+              <button type="button" id="exportHistory" class="icon-btn" title="导出投递记录 (CSV)" data-tip="导出 CSV">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M5 7.5L8 10.5l3-3M3 13h10"/></svg>
+              </button>
+              <button type="button" id="addHistory" class="icon-btn" title="手动添加投递记录" data-tip="手动添加">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M8 2a1 1 0 011 1v4h4a1 1 0 110 2H9v4a1 1 0 11-2 0V9H3a1 1 0 010-2h4V3a1 1 0 011-1z"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="historyTableWrap" class="history-table-wrap">
+            <table class="history-table">
+              <thead><tr><th>公司/职位</th><th>日期</th><th>状态</th><th>备注</th><th></th></tr></thead>
+              <tbody id="historyList"></tbody>
+            </table>
+          </div>
+          <div id="historyEmpty" class="history-empty">
+            <svg width="20" height="20" viewBox="0 0 16 16" fill="#CBD5E1"><path d="M2 2h12v2H2V2zm0 4h12v2H2V6zm0 4h12v2H2v-2z"/></svg>
+            <div>
+              <p>暂无投递记录</p>
+              <p class="hint">在「网申填表」点击“标记已投递”或官网提交时自动记录</p>
+            </div>
+          </div>
+
+          <!-- Delivery Detection & Bitable Sync (Collapsed by default) -->
+          <details class="sync-settings">
+            <summary class="sync-summary">投递检测与多维表格同步</summary>
+            <div class="sync-body">
+              <div class="form-group">
+                <label>投递按钮关键词 <span style="color:var(--text-3);font-weight:400">(逗号分隔)</span></label>
+                <input type="text" id="customSubmitKeywords" placeholder="例：沟通职位,发起聊天,我要应聘">
+              </div>
+              <div class="form-group">
+                <label>同步方式</label>
+                <select id="syncType">
+                  <option value="feishu_bitable">飞书多维表格</option>
+                  <option value="wecom_sheet">企微文档表格</option>
+                  <option value="feishu">飞书机器人消息</option>
+                  <option value="dingtalk">钉钉机器人</option>
+                  <option value="wecom">企微机器人消息</option>
+                  <option value="custom">自定义Webhook</option>
+                </select>
+              </div>
+
+              <!-- Feishu Bitable Config -->
+              <div id="bitableConfig" class="bitable-config">
+                <div class="sync-tip">
+                  <a href="https://open.feishu.cn/app" target="_blank" style="color:var(--ai)">1. 创建飞书应用</a> &rarr;
+                  <a href="#" id="bitableHelp" style="color:var(--ai)">2. 配置步骤</a>
+                </div>
+                <div class="form-row" style="gap:6px">
+                  <div class="form-group" style="flex:1">
+                    <label>App ID</label>
+                    <input type="text" id="feishuAppId" placeholder="cli_xxxxxxxx">
+                  </div>
+                  <div class="form-group" style="flex:1">
+                    <label>App Secret</label>
+                    <input type="password" id="feishuAppSecret" placeholder="密钥">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>多维表格链接</label>
+                  <input type="text" id="feishuBitableUrl" placeholder="https://xxx.feishu.cn/base/xxxxx">
+                </div>
+                <button type="button" id="bitableInit" class="btn btn-outline" style="font-size:11px;padding:4px 12px">初始化表格结构</button>
+              </div>
+
+              <!-- WeCom Sheet Config -->
+              <div id="wecomSheetConfig" class="hidden">
+                <div class="sync-tip">
+                  <a href="https://developer.work.weixin.qq.com/" target="_blank" style="color:var(--ai)">1. 企微管理后台</a> &rarr;
+                  <a href="#" id="wecomSheetHelp" style="color:var(--ai)">2. 配置步骤</a>
+                </div>
+                <div class="form-row" style="gap:6px">
+                  <div class="form-group" style="flex:1">
+                    <label>Corp ID</label>
+                    <input type="text" id="wecomCorpId" placeholder="ww_xxxxxxxx">
+                  </div>
+                  <div class="form-group" style="flex:1">
+                    <label>Corp Secret</label>
+                    <input type="password" id="wecomCorpSecret" placeholder="应用Secret">
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>文档链接</label>
+                  <input type="text" id="wecomDocUrl" placeholder="https://doc.weixin.qq.com/smartsheet/xxxxxx">
+                </div>
+                <div class="form-group">
+                  <label>Sheet ID</label>
+                  <input type="text" id="wecomSheetId" placeholder="初始化后自动填入">
+                </div>
+                <button type="button" id="wecomSheetInit" class="btn btn-outline" style="font-size:11px;padding:4px 12px">初始化表格</button>
+              </div>
+
+              <!-- Webhook Config -->
+              <div id="webhookConfig" class="hidden">
+                <div class="form-group">
+                  <label>Webhook URL</label>
+                  <input type="text" id="syncWebhookUrl" placeholder="粘贴机器人的 Webhook 地址">
+                </div>
+              </div>
+
+              <div class="form-row" style="gap:8px;align-items:center;margin-top:4px">
+                <label class="sync-toggle"><input type="checkbox" id="syncEnabled"> <span>启用自动同步</span></label>
+                <button type="button" id="syncTest" class="btn btn-outline" style="font-size:11px;padding:4px 12px">测试</button>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <input type="file" id="importFile" accept=".json" style="display:none">
+
+  <!-- ==================== GLOBAL SETTINGS DRAWER ==================== -->
+  <div id="settingsDrawer" class="drawer hidden">
+    <div class="drawer-backdrop" id="settingsDrawerBackdrop"></div>
+    <div class="drawer-panel">
+      <div class="drawer-header">
+        <h2>AI 接口配置</h2>
+        <button type="button" id="closeSettingsDrawer" class="icon-btn-sm">&times;</button>
+      </div>
+      <div class="drawer-body">
+
+        <!-- Section 1: AI API Config -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">AI 接口配置（多配置切换）</div>
+          <div class="api-profile-row">
+            <select id="apiProfileSelect" title="已保存的 AI API 配置"></select>
+            <button type="button" id="btnNewApiProfile" class="btn btn-outline btn-xs">+ 新增 AI API</button>
+            <button type="button" id="btnDelApiProfile" class="btn btn-outline btn-xs danger">删除</button>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>配置名称 <span class="req">*</span></label>
+              <input type="text" id="apiProfileName" placeholder="例如：我的API key">
+            </div>
+            <div class="form-group">
+              <label>快速预设 <span class="req">*</span></label>
+              <select id="llmProvider">
+                <option value="deepseek">DeepSeek</option>
+                <option value="mimo">小米 MiMo</option>
+                <option value="qwen">通义千问 (阿里)</option>
+                <option value="kimi">Kimi (月之暗面)</option>
+                <option value="glm">智谱 GLM</option>
+                <option value="openai">OpenAI</option>
+                <option value="gemini">Google Gemini (原生)</option>
+                <option value="claude">Claude (Anthropic 原生)</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="siliconflow">硅基流动 SiliconFlow</option>
+                <option value="doubao">豆包 (火山方舟)</option>
+                <option value="ollama">本地 Ollama / LM Studio</option>
+                <option value="custom">自定义中转站 (OneAPI/NewAPI)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group" style="flex:0 0 132px">
+              <label>接口协议 <span class="req">*</span></label>
+              <select id="llmProtocol">
+                <option value="openai">OpenAI 兼容</option>
+                <option value="gemini">Gemini 原生</option>
+                <option value="anthropic">Claude 原生</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>模型名称 (Model ID) <span class="req">*</span></label>
+              <input type="text" id="llmModel" placeholder="例如：deepseek-chat / mimo-v2.6-flash">
+            </div>
+          </div>
+          <div style="font-size:10.5px;color:var(--text-3);margin:-5px 0 8px 0">请填写平台文档中的真实模型 ID（非自定义昵称），例如 <code>deepseek-chat</code>、<code>mimo-v2.6-flash</code>。</div>
+
+          <div class="form-group">
+            <label>API Base URL <span class="req">*</span></label>
+            <input type="text" id="llmCustomUrl" placeholder="例如：https://api.deepseek.com/v1/chat/completions">
+          </div>
+
+          <div class="form-group">
+            <label>API Key <span class="req">*</span> <a id="llmKeyLink" href="#" target="_blank" style="font-size:10px;margin-left:4px;font-weight:400;color:var(--ai)">获取密钥</a></label>
+            <input type="password" id="llmApiKey" placeholder="sk-...（仅本地 Ollama 可留空）">
+          </div>
+          <div id="llmKeyHint" class="key-hint" style="font-size:10.5px;color:var(--text-3);margin:-4px 0 8px 0"></div>
+
+          <div id="apiValidationError" class="validation-error hidden"></div>
+
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button type="button" id="btnTestLLM" class="btn btn-outline" style="flex:1;padding:7px 0">测试连接</button>
+            <button type="button" id="btnSaveApiProfile" class="btn btn-primary" style="flex:1;padding:7px 0">保存并启用</button>
+          </div>
+          <div id="llmTestResult" style="font-size:11px;margin-top:6px;min-height:16px"></div>
+        </div>
+
+        <!-- Section 2: Smart Fill & Adapter Learning -->
+        <div class="drawer-section">
+          <div class="drawer-section-title">智能填写与适配学习</div>
+          <div class="form-group">
+            <label class="sync-toggle">
+              <input type="checkbox" id="smartFillToggle" checked>
+              <span>AI 智能匹配陌生字段</span>
+            </label>
+            <p style="font-size:10.5px;color:var(--text-3);margin:4px 0 0 21px;line-height:1.45">
+              规则识别不了的字段把字段名称与选项发给 AI 判断对应关系并本地缓存。
+            </p>
+          </div>
+          <div class="form-group" style="margin-top:10px">
+            <label class="sync-toggle">
+              <input type="checkbox" id="aiDraftToggle">
+              <span>AI 自动起草开放题答案</span>
+            </label>
+            <p style="font-size:10.5px;color:var(--text-3);margin:4px 0 0 21px;line-height:1.45">
+              题库未覆盖的开放题由 AI 结合简历草拟回答（黄框标出待核对）。
+            </p>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button type="button" id="btnExportPack" class="btn btn-outline" style="flex:1;font-size:11px;padding:5px 0">导出适配包</button>
+            <button type="button" id="btnImportPack" class="btn btn-outline" style="flex:1;font-size:11px;padding:5px 0">导入适配包</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RESUME UPLOAD / PARSE MODAL ==================== -->
+  <div id="resumeModal" class="modal hidden">
+    <div class="modal-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>导入 / AI 解析简历</h2>
+        <button type="button" id="closeResumeModal" class="icon-btn-sm">&times;</button>
+      </div>
+
+      <!-- Step 1: Upload -->
+      <div id="resumeStep1" class="modal-step">
+        <div class="parse-mode-tabs">
+          <button type="button" class="parse-mode-tab active" data-mode="local">本地解析（免费）</button>
+          <button type="button" class="parse-mode-tab" data-mode="ai">AI 增强（更准确）</button>
+        </div>
+
+        <div id="aiSettings" class="ai-settings hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--ai-soft);border:1px solid var(--ai-border);border-radius:6px;padding:8px 10px;margin-bottom:6px">
+            <div>
+              <div style="font-size:11px;font-weight:600;color:var(--text)">当前 AI 接口：<span id="parseAiSummary">未配置</span></div>
+              <div style="font-size:10px;color:var(--text-2)">支持 OpenAI / DeepSeek / 小米 MiMo / Gemini / Claude / 中转站</div>
+            </div>
+            <button type="button" id="btnOpenAiFromParse" class="btn btn-outline btn-xs">配置/切换</button>
+          </div>
+        </div>
+
+        <div class="step-label" style="margin-top:10px">上传简历</div>
+        <div class="upload-zone" id="uploadZone">
+          <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" opacity="0.3"><path d="M8 2l4 4h-3v6H7V6H4l4-4zM2 13h12v1H2v-1z"/></svg>
+          <p>拖拽文件到这里，或点击选择</p>
+          <p class="hint">支持 PDF、DOCX、MD、TXT</p>
+          <input type="file" id="resumeFile" accept=".pdf,.docx,.txt,.md" style="display:none">
+        </div>
+
+        <div class="step-label" style="margin-top:10px">或粘贴简历文本</div>
+        <textarea id="resumeText" rows="3" class="resume-textarea" placeholder="将简历内容粘贴到这里..."></textarea>
+
+        <button type="button" id="btnParseResume" class="btn btn-primary" style="width:100%;margin-top:12px;padding:9px 0">
+          开始解析
+        </button>
+      </div>
+
+      <!-- Step 2: Preview & Confirm -->
+      <div id="resumeStep2" class="modal-step hidden">
+        <div class="step-label">解析结果预览</div>
+        <div id="parsePreview" class="parse-preview"></div>
+        <div class="profile-save-row">
+          <label><input type="checkbox" id="chkSaveProfile" checked> 保存为简历档案</label>
+          <input type="text" id="profileName" class="profile-name-input" placeholder="档案名称，如：技术岗简历">
+        </div>
+        <div class="parse-actions">
+          <button type="button" id="btnParseBack" class="btn btn-outline" style="flex:1">返回</button>
+          <button type="button" id="btnParseConfirm" class="btn btn-primary" style="flex:2">确认填入并检查缺失项</button>
+        </div>
+      </div>
+
+      <!-- Step Missing: Post-Parse Guided Completion -->
+      <div id="resumeStepMissing" class="modal-step hidden">
+        <div class="step-label">补充缺失常用信息</div>
+        <div id="missingBanner" class="missing-banner"></div>
+        <div id="missingFieldsList" class="missing-list"></div>
+        <div class="parse-actions">
+          <button type="button" id="btnMissingSkip" class="btn btn-outline" style="flex:1">暂时跳过</button>
+          <button type="button" id="btnMissingSave" class="btn btn-ai" style="flex:2">保存补充并完成</button>
+        </div>
+      </div>
+
+      <!-- Step Compare -->
+      <div id="resumeStepCompare" class="modal-step hidden">
+        <div class="step-label">解析对比 <span style="font-size:11px;color:var(--text-3);font-weight:400">基础信息已自动合并</span></div>
+        <div id="compareContent" class="compare-content"></div>
+        <div class="parse-actions">
+          <button type="button" id="btnCompareBack" class="btn btn-outline" style="flex:1">返回</button>
+          <button type="button" id="btnCompareConfirm" class="btn btn-primary" style="flex:2">确认选择</button>
+        </div>
+      </div>
+
+      <!-- Loading -->
+      <div id="resumeLoading" class="modal-step hidden">
+        <div class="parse-loading">
+          <div class="spinner"></div>
+          <p id="resumeLoadingTitle">AI 正在解析简历...</p>
+          <p class="hint">通常需要 30～45 秒，请勿关闭侧边栏（已耗时 <span id="parseElapsed">0s</span>）</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../lib/pdf.min.js"></script>
+  <script src="../lib/pii-masker.js"></script>
+  <script src="../lib/ai-client.js"></script>
+  <script src="resume-local-parser.js"></script>
+  <script src="resume-parser.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

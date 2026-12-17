@@ -1,0 +1,34 @@
+/* Resume Auto Filler — Content Injection Styles */
+/* Scoped to avoid conflicts with page styles */
+
+#__resume-filler-badge {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif !important;
+}
+
+.rf-fill-green {
+  outline: 2px solid #22c55e !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2) !important;
+}
+
+.rf-fill-yellow {
+  outline: 2px solid #f59e0b !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25) !important;
+}
+
+.rf-fill-red {
+  outline: 2px solid #ef4444 !important;
+  outline-offset: 1px !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18) !important;
+}
+
+@keyframes __rfBadgeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes __rfBadgeOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-10px); }
+}
